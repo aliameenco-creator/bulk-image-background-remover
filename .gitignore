@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# rembg / onnx model cache (large downloaded files)
+*.onnx
+.u2net/
+
+# Input / output images (keep the folders, ignore their contents)
+input/*
+output/*
+!input/.gitkeep
+!output/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.code-workspace

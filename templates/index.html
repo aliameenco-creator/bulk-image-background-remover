@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Background Remover</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-light: #334155;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+    .container { max-width: 920px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 28px; }
+    header h1 { font-size: 2rem; font-weight: 700; }
+    header p { color: var(--muted); margin-top: 6px; }
+
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 16px;
+      background: var(--panel); border-radius: 14px;
+      padding: 16px 20px; margin-bottom: 20px;
+      align-items: center;
+    }
+    .control { display: flex; flex-direction: column; gap: 4px; }
+    .control label { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    select, input[type=color] {
+      background: var(--panel-light); color: var(--text);
+      border: 1px solid #475569; border-radius: 8px;
+      padding: 8px 10px; font-size: .9rem;
+    }
+    input[type=color] { height: 38px; width: 56px; padding: 2px; cursor: pointer; }
+    .toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+    .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+    #drop {
+      border: 2px dashed #475569; border-radius: 16px;
+      background: var(--panel);
+      padding: 48px 24px; text-align: center;
+      cursor: pointer; transition: .15s;
+    }
+    #drop.drag { border-color: var(--accent); background: #1e293bcc; }
+    #drop .icon { font-size: 2.6rem; margin-bottom: 8px; }
+    #drop strong { color: var(--accent-hover); }
+    #drop small { display: block; color: var(--muted); margin-top: 8px; }
+
+    .btnrow { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+    button {
+      background: var(--accent); color: #fff; border: none;
+      border-radius: 10px; padding: 12px 22px; font-size: .95rem;
+      font-weight: 600; cursor: pointer; transition: .15s;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button.secondary { background: var(--panel-light); }
+    button.secondary:hover:not(:disabled) { background: #475569; }
+
+    #status { margin-top: 16px; min-height: 22px; font-size: .92rem; }
+    #status.ok { color: var(--ok); }
+    #status.err { color: var(--err); }
+
+    .bar { height: 8px; background: var(--panel-light); border-radius: 4px; overflow: hidden; margin-top: 10px; display: none; }
+    .bar.show { display: block; }
+    .bar > div { height: 100%; background: var(--accent); width: 0%; transition: width .2s; }
+
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 14px; margin-top: 24px;
+    }
+    .card { background: var(--panel); border-radius: 12px; overflow: hidden; }
+    .card .thumb {
+      height: 140px; display: flex; align-items: center; justify-content: center;
+      background:
+        linear-gradient(45deg, #2a3649 25%, transparent 25%),
+        linear-gradient(-45deg, #2a3649 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #2a3649 75%),
+        linear-gradient(-45deg, transparent 75%, #2a3649 75%);
+      background-size: 18px 18px;
+      background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+    }
+    .card img { max-width: 100%; max-height: 140px; object-fit: contain; }
+    .card .meta { padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .card .name { font-size: .75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card a.dl { color: var(--accent-hover); font-size: .8rem; text-decoration: none; font-weight: 600; white-space: nowrap; }
+    .card .spin { color: var(--muted); font-size: .8rem; }
+    .footnote { text-align: center; color: var(--muted); margin-top: 30px; font-size: .82rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🪄 Background Remover</h1>
+      <p>Drop your images below. Backgrounds removed by AI — 100% on your computer, free.</p>
+    </header>
+
+    <div class="controls">
+      <div class="control">
+        <label for="model">Model</label>
+        <select id="model">
+          <option value="u2net">General (u2net)</option>
+          <option value="u2netp">Fast (u2netp)</option>
+          <option value="u2net_human_seg">People (human_seg)</option>
+          <option value="isnet-general-use">High quality (isnet)</option>
+        </select>
+      </div>
+      <div class="control">
+        <label class="toggle" for="useBg">
+          <input type="checkbox" id="useBg" />
+          Solid background
+        </label>
+        <input type="color" id="bgColor" value="#ffffff" disabled />
+      </div>
+    </div>
+
+    <div id="drop">
+      <div class="icon">📂</div>
+      <div>Drag &amp; drop images here, or <strong>click to browse</strong></div>
+      <small>Supports JPG, PNG, WEBP, BMP, TIFF, GIF — one or hundreds at a time</small>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden />
+    </div>
+
+    <div class="btnrow">
+      <button id="runBtn" disabled>Remove backgrounds</button>
+      <button id="downloadAllBtn" class="secondary" disabled>Download all (.zip)</button>
+      <button id="clearBtn" class="secondary" disabled>Clear</button>
+    </div>
+
+    <div id="status"></div>
+    <div class="bar" id="bar"><div></div></div>
+
+    <div class="grid" id="grid"></div>
+
+    <p class="footnote">Runs locally with Flask + rembg. No uploads to any server, no API keys, no cost.</p>
+  </div>
+
+  <script>
+    const drop = document.getElementById('drop');
+    const fileInput = document.getElementById('fileInput');
+    const runBtn = document.getElementById('runBtn');
+    const downloadAllBtn = document.getElementById('downloadAllBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const grid = document.getElementById('grid');
+    const statusEl = document.getElementById('status');
+    const bar = document.getElementById('bar');
+    const barFill = bar.firstElementChild;
+    const useBg = document.getElementById('useBg');
+    const bgColor = document.getElementById('bgColor');
+    const modelSel = document.getElementById('model');
+
+    let selectedFiles = [];   // File objects chosen by the user
+    let resultFiles = [];     // { name, blobUrl } for finished images (for "download all")
+
+    useBg.addEventListener('change', () => { bgColor.disabled = !useBg.checked; });
+
+    // ---- Selecting files ----
+    drop.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => addFiles(fileInput.files));
+
+    ['dragenter', 'dragover'].forEach(ev =>
+      drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach(ev =>
+      drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+    drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+
+    function addFiles(fileList) {
+      const imgs = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+      if (!imgs.length) return;
+      selectedFiles = selectedFiles.concat(imgs);
+      renderPending();
+      setStatus(`${selectedFiles.length} image(s) ready.`, '');
+      runBtn.disabled = false;
+      clearBtn.disabled = false;
+    }
+
+    function renderPending() {
+      grid.innerHTML = '';
+      resultFiles = [];
+      downloadAllBtn.disabled = true;
+      selectedFiles.forEach((f, i) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.id = 'card-' + i;
+        card.innerHTML = `
+          <div class="thumb"><img src="${URL.createObjectURL(f)}" /></div>
+          <div class="meta"><span class="name">${f.name}</span><span class="spin">…</span></div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    function hexToRgb(hex) {
+      const n = parseInt(hex.slice(1), 16);
+      return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+    }
+
+    function setStatus(msg, cls) {
+      statusEl.textContent = msg;
+      statusEl.className = cls;
+    }
+
+    // ---- Processing ----
+    runBtn.addEventListener('click', processAll);
+
+    async function processAll() {
+      if (!selectedFiles.length) return;
+      runBtn.disabled = true;
+      downloadAllBtn.disabled = true;
+      clearBtn.disabled = true;
+      bar.classList.add('show');
+      barFill.style.width = '0%';
+      resultFiles = [];
+
+      const model = modelSel.value;
+      const bg = useBg.checked ? hexToRgb(bgColor.value) : '';
+      let done = 0, failed = 0;
+
+      for (let i = 0; i < selectedFiles.length; i++) {
+        const f = selectedFiles[i];
+        const card = document.getElementById('card-' + i);
+        setStatus(`Processing ${i + 1} / ${selectedFiles.length} …`, '');
+
+        const fd = new FormData();
+        fd.append('image', f);
+        fd.append('model', model);
+        fd.append('bg_color', bg);
+
+        try {
+          const res = await fetch('/remove', { method: 'POST', body: fd });
+          if (!res.ok) throw new Error((await res.json()).error || res.statusText);
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const ext = bg ? '.jpg' : '.png';
+          const outName = f.name.replace(/\.[^.]+$/, '') + ext;
+          resultFiles.push({ name: outName, blobUrl: url });
+
+          card.querySelector('.thumb img').src = url;
+          card.querySelector('.meta').innerHTML =
+            `<span class="name">${outName}</span><a class="dl" href="${url}" download="${outName}">Download</a>`;
+          done++;
+        } catch (err) {
+          card.querySelector('.spin').textContent = '⚠ failed';
+          card.querySelector('.spin').style.color = 'var(--err)';
+          failed++;
+        }
+        barFill.style.width = Math.round(((i + 1) / selectedFiles.length) * 100) + '%';
+      }
+
+      setStatus(`Finished! ${done} done${failed ? `, ${failed} failed` : ''}.`,
+                failed ? 'err' : 'ok');
+      runBtn.disabled = false;
+      clearBtn.disabled = false;
+      downloadAllBtn.disabled = resultFiles.length === 0;
+    }
+
+    // ---- Download all as ZIP (re-sends to the batch endpoint) ----
+    downloadAllBtn.addEventListener('click', async () => {
+      if (!selectedFiles.length) return;
+      downloadAllBtn.disabled = true;
+      setStatus('Building ZIP …', '');
+      const fd = new FormData();
+      selectedFiles.forEach(f => fd.append('images', f));
+      fd.append('model', modelSel.value);
+      fd.append('bg_color', useBg.checked ? hexToRgb(bgColor.value) : '');
+      try {
+        const res = await fetch('/remove-batch', { method: 'POST', body: fd });
+        if (!res.ok) throw new Error('ZIP failed');
+        const blob = await res.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'backgrounds_removed.zip';
+        a.click();
+        setStatus('ZIP downloaded.', 'ok');
+      } catch (err) {
+        setStatus('Could not build ZIP: ' + err.message, 'err');
+      }
+      downloadAllBtn.disabled = false;
+    });
+
+    // ---- Clear ----
+    clearBtn.addEventListener('click', () => {
+      selectedFiles = [];
+      resultFiles = [];
+      grid.innerHTML = '';
+      fileInput.value = '';
+      bar.classList.remove('show');
+      barFill.style.width = '0%';
+      setStatus('', '');
+      runBtn.disabled = true;
+      downloadAllBtn.disabled = true;
+      clearBtn.disabled = true;
+    });
+  </script>
+</body>
+</html>
